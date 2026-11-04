@@ -133,7 +133,7 @@ def cohort2_change_panel(fig, slot, cohorts):
     table=fig.add_subplot(layout[0,1]);table.axis('off')
     ax.axvline(0, color="#263244", lw=.9)
     active = np.asarray(cohorts["SE"]["keep"], bool)
-    fma_delta = np.asarray(source.FMA_C1[:, 1] - source.FMA_C1[:, 0], float)
+    fma_delta = np.asarray(source.FMA_C2[:, 1] - source.FMA_C2[:, 0], float)
     rows = []
     metrics = ("SE", "DFA", "MSE", "Composite")
     directions = {"SE": "greater", "DFA": "less",
@@ -186,7 +186,7 @@ def pooled_single_metric_rows(long, post):
                 for visit_i, week in enumerate((0, 6)):
                     records.append({"subject": f"c2_{person_i}", "cohort": "Cohort 2",
                                     "time": float(week),
-                                    "fma": float(source.FMA_C1[person_i, visit_i]),
+                                    "fma": float(source.FMA_C2[person_i, visit_i]),
                                     "eeg": float(post[metric][hemi][person_i, visit_i])})
             df = pd.DataFrame(records).replace([np.inf, -np.inf], np.nan).dropna()
             if df.groupby("cohort")["subject"].nunique().to_dict() != {"Cohort 1": 10, "Cohort 2": 7}:
@@ -217,10 +217,10 @@ def main():
     source.OUTPUT_SUFFIX = ""
     source.PAIRED_TEST = "ttest"
     source.setup_style()
-    long = {key: source.load_cohort2(key, filename_override="DFA.npy" if key == "DFA" else None)
+    long = {key: source.load_cohort1(key, filename_override="DFA.npy" if key == "DFA" else None)
             for key in ("SE", "DFA", "MSE")}
     long["Composite"] = z_composite_long(long["SE"], long["DFA"])
-    post = {key: source.load_cohort1(key) for key in ("SE", "DFA", "MSE")}
+    post = {key: source.load_cohort2(key) for key in ("SE", "DFA", "MSE")}
     post["Composite"] = z_composite_post(post["SE"], post["DFA"])
     effects, comparisons = source.behavior_association_rows(cohorts_override=long, hemis=HEMIS)
     pooled_effects, pooled_comparisons = pooled_single_metric_rows(long, post)
@@ -231,14 +231,14 @@ def main():
                             hspace=.65, wspace=.48)
     top_pair = grid[0, :].subgridspec(1, 2, wspace=.20)
     ax_comp = fig.add_subplot(top_pair[0, 0])
-    comp_stats = source.cohort2_paired_week_stats(long["Composite"], "contra", [2, 4, 6], alt="less")
-    source.plot_cohort2_key_trajectory(ax_comp, long["Composite"], "contra", COMPOSITE,
+    comp_stats = source.cohort1_paired_week_stats(long["Composite"], "contra", [2, 4, 6], alt="less")
+    source.plot_cohort1_key_trajectory(ax_comp, long["Composite"], "contra", COMPOSITE,
                                        "Cohort 1 contralesional composite", stats=comp_stats,
                                        mean_max_week=6, show_sigstars=True,
                                        equally_spaced_weeks=True, mean_color="#258873")
     ax_a = fig.add_subplot(top_pair[0, 1])
-    stats = source.cohort2_paired_week_stats(long["SE"], "fma", [2, 4, 6], alt="less")
-    source.plot_cohort2_key_trajectory(ax_a, long["SE"], "fma", "FMA-UE",
+    stats = source.cohort1_paired_week_stats(long["SE"], "fma", [2, 4, 6], alt="less")
+    source.plot_cohort1_key_trajectory(ax_a, long["SE"], "fma", "FMA-UE",
                                        "Cohort 1 FMA-UE trajectory", stats=stats,
                                        mean_max_week=6, show_sigstars=True,
                                        equally_spaced_weeks=True, mean_color="#3F6FA1")

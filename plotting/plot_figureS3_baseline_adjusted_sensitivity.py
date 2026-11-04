@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Separate exploratory ANCOVA-style baseline EEG / 6-week FMA sensitivity."""
+"""Supplementary Figure 3: baseline-adjusted associations (panels A–C)."""
 
 from pathlib import Path
 
@@ -37,9 +37,9 @@ def cohort_partial_correlation(group):
 
 def baseline_records():
     source.DFA_FILENAME = "DFA.npy"
-    long = {m: source.load_cohort2(m, filename_override="DFA.npy" if m == "DFA" else None)
+    long = {m: source.load_cohort1(m, filename_override="DFA.npy" if m == "DFA" else None)
             for m in METRICS if m != "Composite"}
-    post = {m: source.load_cohort1(m)
+    post = {m: source.load_cohort2(m)
             for m in METRICS if m != "Composite"}
     reference = pd.read_csv(REF).set_index(["hemisphere", "metric"])
     by_sid = {}
@@ -61,7 +61,7 @@ def baseline_records():
             if not keep:
                 continue
             record = {"hemisphere": hemi_label, "cohort": "Cohort 2", "subject": f"c2_{i}",
-                      "fma0": float(source.FMA_C1[i, 0]), "fma6": float(source.FMA_C1[i, 1])}
+                      "fma0": float(source.FMA_C2[i, 0]), "fma6": float(source.FMA_C2[i, 1])}
             record.update({m: float(post[m][hemi][i, 0]) for m in post})
             rows.append(record)
     data = pd.DataFrame(rows)
@@ -116,9 +116,9 @@ def main():
                                            "cohort": cohort, "n": len(group),
                                            "partial_r": r_cohort, "p_two_sided": p_cohort})
     result = pd.DataFrame(results)
-    fig = plt.figure(figsize=(17.5, 15.0), facecolor="white")
-    grid = fig.add_gridspec(3, 2, left=.09, right=.97, top=.945, bottom=.065,
-                            height_ratios=[1.3, 1.0, 1.0], hspace=.60, wspace=.27)
+    fig = plt.figure(figsize=(17.5, 10.4), facecolor="white")
+    grid = fig.add_gridspec(2, 2, left=.09, right=.97, top=.945, bottom=.065,
+                            height_ratios=[1.3, 1.0], hspace=.60, wspace=.27)
     top=grid[0,:].subgridspec(1,2,width_ratios=[1,1.55],wspace=.06)
     ax = fig.add_subplot(top[0, 0])
     table=fig.add_subplot(top[0,1]);table.axis('off')
@@ -147,7 +147,7 @@ def main():
     fig.text(.09,.973,"A  Baseline EEG association adjusted for baseline FMA and cohort",
              fontsize=15,fontweight='bold',color='#263244')
     handles=[Line2D([0],[0],color=c,marker='o',label=h) for _,h,c in HEMIS]
-    table.legend(handles=handles,loc='upper left',bbox_to_anchor=(.0,1.12),
+    table.legend(handles=handles,loc='upper left',bbox_to_anchor=(.0,1.01),
                  ncol=2,frameon=False,fontsize=12)
     ax.grid(axis="x", color="#E5E7EB", lw=.7)
     ax.spines[["top", "right"]].set_visible(False)
@@ -175,34 +175,6 @@ def main():
         ax.spines[["top", "right"]].set_visible(False)
         if col == 1:
             ax.legend(frameon=False, fontsize=11)
-
-    for col, metric in enumerate(("SE", "Composite")):
-        ax = fig.add_subplot(grid[2, col])
-        df = data[data.hemisphere == "Contralesional"].copy()
-        df["fma_change"] = df.fma6 - df.fma0
-        for i, (cohort, group) in enumerate(df.groupby("cohort")):
-            x = group[metric].to_numpy(float)
-            y = group.fma_change.to_numpy(float)
-            r, p = pearsonr(x, y)
-            color = COHORT_COLORS[cohort]
-            ax.scatter(x, y, s=43, color=color, alpha=.85, edgecolor="white",
-                       linewidth=.5, label=cohort, zorder=3)
-            slope, intercept = np.polyfit(x, y, 1)
-            xx = np.linspace(x.min(), x.max(), 50)
-            ax.plot(xx, slope * xx + intercept, color=color, lw=1.5,
-                    ls="--", alpha=.65, zorder=2)
-            ax.text(.02, .97 - .09 * i,
-                    f"{cohort}: r={r:+.2f}, p={p:.3g}, n={len(group)}",
-                    transform=ax.transAxes, ha="left", va="top", fontsize=12,
-                    color=color, bbox=dict(facecolor="white", edgecolor="none", alpha=.85))
-        ax.axhline(0, color="#9CA3AF", lw=.8)
-        ax.set_title(f"{'D' if col == 0 else 'E'}  Contralesional {metric}: 6-week FMA change",
-                     loc="left", fontweight="bold",pad=15)
-        ax.set_xlabel(f"Baseline {('z(SE)−z(DFA)' if metric == 'Composite' else metric)}")
-        if col == 0:
-            ax.set_ylabel("6-week FMA-UE change (points)")
-        ax.grid(color="#E5E7EB", lw=.7)
-        ax.spines[["top", "right"]].set_visible(False)
 
     polish(fig)
     OUT.mkdir(parents=True, exist_ok=True)

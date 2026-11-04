@@ -30,11 +30,11 @@ COHORT2_LESION_SIDE = {
     'sub05': 'R', 'sub06': 'R', 'sub07': 'L', 'sub08': 'L', 'sub09': 'R',
 }
 
-FMA_C1 = np.array([
+FMA_C2 = np.array([
     30, 38, 27, 27, 20, 23, 39, 41, 23, 24, 39, 43, 47, 50, 27, 30,
     21, 22,
 ]).reshape(-1, 2)
-FMA_C2 = np.array([40, 48, 52, 51, 51, 53, 61, 63, 10, 15, 16, 24, 22, 26, 49, 48, 54, 33, 44, 55, 35, 43, 46, 13, 23, 31, 28, 24, 39, 48, 48, 48, 47, 47, 59, 60, 62, 44, 47, 54, 56])
+FMA_C1 = np.array([40, 48, 52, 51, 51, 53, 61, 63, 10, 15, 16, 24, 22, 26, 49, 48, 54, 33, 44, 55, 35, 43, 46, 13, 23, 31, 28, 24, 39, 48, 48, 48, 47, 47, 59, 60, 62, 44, 47, 54, 56])
 
 def setup_style():
     plt.rcParams.update({'font.family': 'DejaVu Sans', 'font.size': 9.5, 'axes.spines.top': False, 'axes.spines.right': False, 'axes.labelcolor': COLORS['dark'], 'xtick.color': COLORS['dark'], 'ytick.color': COLORS['dark'], 'figure.dpi': 160, 'savefig.dpi': 300, 'savefig.bbox': 'tight'})
@@ -94,7 +94,7 @@ def common_roi_mean(arr, channels, min_channels=MIN_COMMON_ROI_CHANNELS):
         return np.full(arr.shape[0], np.nan)
     return roi[:, common].mean(axis=1)
 
-def load_cohort1(feature, transform=True):
+def load_cohort2(feature, transform=True):
     """Load the anonymized baseline/post Cohort 2 feature arrays."""
     root = Path('data/cohort2')
     subjects = sorted([p for p in root.iterdir() if p.is_dir()])
@@ -117,7 +117,7 @@ def load_cohort1(feature, transform=True):
     bilateral = (ipsi + contra) / 2
     return {'label': label, 'subjects': [p.name for p in subjects], 'keep': keep, 'channels': all_ch, 'ipsi': ipsi, 'contra': contra, 'bilateral': bilateral}
 
-def load_cohort2(feature, transform=True, filename_override=None):
+def load_cohort1(feature, transform=True, filename_override=None):
     """Load the anonymized longitudinal Cohort 1 feature arrays."""
     root = Path('data/cohort1')
     visit_counts = {10: 3, 1: 5, 2: 6, 3: 3, 4: 3, 5: 3, 6: 5, 7: 5, 8: 4, 9: 4}
@@ -140,23 +140,23 @@ def load_cohort2(feature, transform=True, filename_override=None):
         contra = left if COHORT1_LESION_SIDE[sid] == 'R' else right
         bilateral = (ipsi + contra) / 2
         for i, week in enumerate(weeks):
-            rows.append({'sid': sid, 'week': int(round(float(week))), 'ipsi': float(ipsi[i]), 'contra': float(contra[i]), 'bilateral': float(bilateral[i]), 'fma': float(FMA_C2[fma_i])})
+            rows.append({'sid': sid, 'week': int(round(float(week))), 'ipsi': float(ipsi[i]), 'contra': float(contra[i]), 'bilateral': float(bilateral[i]), 'fma': float(FMA_C1[fma_i])})
             all_week_channels.append((int(round(float(week))), arr[i]))
             fma_i += 1
     return {'label': label, 'rows': rows, 'channels': all_week_channels}
 
-def load_cohort2_composite(dfa_filename=None):
-    se = load_cohort2('SE')
-    dfa = load_cohort2('DFA', filename_override=dfa_filename)
-    mse = load_cohort2('MSE')
+def load_cohort1_composite(dfa_filename=None):
+    se = load_cohort1('SE')
+    dfa = load_cohort1('DFA', filename_override=dfa_filename)
+    mse = load_cohort1('MSE')
     rows = []
     for r_se, r_dfa, r_mse in zip(se['rows'], dfa['rows'], mse['rows']):
         rows.append({'sid': r_se['sid'], 'week': r_se['week'], 'ipsi': r_se['ipsi'] + r_mse['ipsi'] - r_dfa['ipsi'], 'contra': r_se['contra'] + r_mse['contra'] - r_dfa['contra'], 'bilateral': r_se['bilateral'] + r_mse['bilateral'] - r_dfa['bilateral'], 'fma': r_se['fma']})
     channels = [(wk, se_ch + mse_ch - dfa_ch) for (wk, se_ch), (_, dfa_ch), (_, mse_ch) in zip(se['channels'], dfa['channels'], mse['channels'])]
     return {'label': 'raw composite', 'rows': rows, 'channels': channels}
 
-def cohort2_matrix(cohort2, key='bilateral'):
-    rows = cohort2['rows']
+def cohort1_matrix(cohort1, key='bilateral'):
+    rows = cohort1['rows']
     weeks = np.array(sorted(set((r['week'] for r in rows))))
     sids = np.array(sorted(set((r['sid'] for r in rows))))
     mat = np.full((len(sids), len(weeks)), np.nan)
@@ -166,8 +166,8 @@ def cohort2_matrix(cohort2, key='bilateral'):
         mat[sid_index[row['sid']], week_index[row['week']]] = row[key]
     return (sids, weeks, mat)
 
-def plot_cohort2_key_trajectory(ax, cohort2, key, ylabel, title, stats=None, x_scale=1.0, x_label='Week', mean_color=None, sparse_n=False, max_week=None, mean_max_week=None, show_sigstars=False, equally_spaced_weeks=False):
-    _, weeks, mat = cohort2_matrix(cohort2, key=key)
+def plot_cohort1_key_trajectory(ax, cohort1, key, ylabel, title, stats=None, x_scale=1.0, x_label='Week', mean_color=None, sparse_n=False, max_week=None, mean_max_week=None, show_sigstars=False, equally_spaced_weeks=False):
+    _, weeks, mat = cohort1_matrix(cohort1, key=key)
     if max_week is not None:
         keep_weeks = weeks <= max_week
         weeks, mat = (weeks[keep_weeks], mat[:, keep_weeks])
@@ -199,8 +199,8 @@ def plot_cohort2_key_trajectory(ax, cohort2, key, ylabel, title, stats=None, x_s
     ax.set_title(title)
     ax.grid(axis='y', color=COLORS['grid'], alpha=0.75, lw=0.8)
 
-def cohort2_paired_week_stats(cohort2, key, target_weeks, alt):
-    _, weeks, mat = cohort2_matrix(cohort2, key=key)
+def cohort1_paired_week_stats(cohort1, key, target_weeks, alt):
+    _, weeks, mat = cohort1_matrix(cohort1, key=key)
     if 0 not in weeks:
         raise ValueError('Longitudinal paired stats require week 0 baseline data.')
     pre_idx = int(np.where(weeks == 0)[0][0])
@@ -217,25 +217,25 @@ def cohort2_paired_week_stats(cohort2, key, target_weeks, alt):
         stats.append((week, p))
     return stats
 
-def merged_pre_post_at_week(c1, c2, key, target_week=6):
-    c1_vals = c1[key][c1['keep']]
-    c1_vals = c1_vals[np.isfinite(c1_vals).all(axis=1)]
-    sids, weeks, mat = cohort2_matrix(c2, key=key)
+def merged_pre_post_at_week(paired_cohort2, longitudinal_cohort1, key, target_week=6):
+    cohort2_vals = paired_cohort2[key][paired_cohort2['keep']]
+    cohort2_vals = cohort2_vals[np.isfinite(cohort2_vals).all(axis=1)]
+    sids, weeks, mat = cohort1_matrix(longitudinal_cohort1, key=key)
     if 0 not in weeks or target_week not in weeks:
         raise ValueError(f'Longitudinal merge requires paired week 0 and week {target_week} data.')
     pre_idx = int(np.where(weeks == 0)[0][0])
     post_idx = int(np.where(weeks == target_week)[0][0])
-    c2_vals = mat[:, [pre_idx, post_idx]]
-    c2_vals = c2_vals[np.isfinite(c2_vals).all(axis=1)]
-    vals = np.vstack([c1_vals, c2_vals])
-    groups = np.array(['C1'] * c1_vals.shape[0] + ['C2'] * c2_vals.shape[0])
+    cohort1_vals = mat[:, [pre_idx, post_idx]]
+    cohort1_vals = cohort1_vals[np.isfinite(cohort1_vals).all(axis=1)]
+    vals = np.vstack([cohort2_vals, cohort1_vals])
+    groups = np.array(['C2'] * cohort2_vals.shape[0] + ['C1'] * cohort1_vals.shape[0])
     return (vals, groups)
 
-def plot_merge_ladder(ax, c1, c2, key, ylabel, title, alt='greater', show_sigstars=False, target_week=6):
-    vals, groups = merged_pre_post_at_week(c1, c2, key, target_week=target_week)
+def plot_merge_ladder(ax, paired_cohort2, longitudinal_cohort1, key, ylabel, title, alt='greater', show_sigstars=False, target_week=6):
+    vals, groups = merged_pre_post_at_week(paired_cohort2, longitudinal_cohort1, key, target_week=target_week)
     x = np.array([0, 1])
     for row, group in zip(vals, groups):
-        color = COLORS['light'] if group == 'C1' else '#A7BFA4'
+        color = COLORS['light'] if group == 'C2' else '#A7BFA4'
         ax.plot(x, row, color=color, lw=1.25, marker='o', ms=3.7, alpha=0.75)
     mean = np.nanmean(vals, axis=0)
     se = sem(vals, axis=0, nan_policy='omit')
@@ -260,17 +260,17 @@ def plot_eeg_cohort_figures(part='full', pooled_week=6):
     if part not in ('full', 'trajectory', 'replication'):
         raise ValueError(f'Unknown EEG figure part: {part}')
     metric_specs = [('SE', 'less'), ('DFA', 'greater'), ('MSE', 'less')]
-    longitudinal = {metric: load_cohort2(metric, filename_override='DFA.npy' if metric == 'DFA' else None) for metric, _ in metric_specs}
-    post = {metric: load_cohort1(metric) for metric, _ in metric_specs}
+    longitudinal = {metric: load_cohort1(metric, filename_override='DFA.npy' if metric == 'DFA' else None) for metric, _ in metric_specs}
+    post = {metric: load_cohort2(metric) for metric, _ in metric_specs}
     fig = plt.figure(figsize=(15.2, 22.0) if part == 'full' else (16.5, 13.5))
     nrows = 7 if part == 'full' else 3 if part == 'trajectory' else 4
     gs = fig.add_gridspec(nrows, 6, left=0.065, right=0.985, top=0.973 if part == 'full' else 0.965, bottom=0.052 if part == 'full' else 0.085, height_ratios=[1.1] * 3 + [0.9] * 4 if part == 'full' else [1] * nrows, hspace=0.65, wspace=0.8)
     trajectory_rows = [[fig.add_subplot(gs[row, :3]), fig.add_subplot(gs[row, 3:])] for row in range(3)] if part != 'replication' else []
 
     def draw_trajectory_pair(axes, cohort, feature, panel, alt='less'):
-        stats = {key: cohort2_paired_week_stats(cohort, key, [2, 4, 6], alt=alt) for key in HEMI_PAIR_KEYS}
+        stats = {key: cohort1_paired_week_stats(cohort, key, [2, 4, 6], alt=alt) for key in HEMI_PAIR_KEYS}
         for ax, key, title in zip(axes, HEMI_PAIR_KEYS, HEMI_PAIR_TITLES):
-            plot_cohort2_key_trajectory(ax, cohort, key, feature, f'Cohort 1 {title}', stats=stats[key], mean_max_week=6, show_sigstars=True, equally_spaced_weeks=True)
+            plot_cohort1_key_trajectory(ax, cohort, key, feature, f'Cohort 1 {title}', stats=stats[key], mean_max_week=6, show_sigstars=True, equally_spaced_weeks=True)
         panel_label(axes[0], panel)
     if part != 'replication':
         for index, (metric, alt) in enumerate(metric_specs):
@@ -338,7 +338,7 @@ def fit_within_between_model(df, terms):
 
 def behavior_association_rows(weeks=None, cohorts_override=None, hemis=None):
     """Fit single-metric, joint, and metric-specific within/between models."""
-    cohorts = cohorts_override if cohorts_override is not None else {'SE': load_cohort2('SE'), 'DFA': load_cohort2('DFA', filename_override='DFA.npy'), 'MSE': load_cohort2('MSE'), 'Composite': load_cohort2_composite(dfa_filename='DFA.npy')}
+    cohorts = cohorts_override if cohorts_override is not None else {'SE': load_cohort1('SE'), 'DFA': load_cohort1('DFA', filename_override='DFA.npy'), 'MSE': load_cohort1('MSE'), 'Composite': load_cohort1_composite(dfa_filename='DFA.npy')}
     model_rows = []
     fit_rows = []
     selected_weeks = None if weeks is None else set(weeks)
