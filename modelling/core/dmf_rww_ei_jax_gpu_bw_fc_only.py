@@ -68,7 +68,7 @@ def simulate_dmf_bw_jax(
     # Same Balloon-Windkessel constants as bold_simu.py.
     kappa, gamma, tau = 0.65, 0.41, 0.98
     alpha, E0, V0 = 0.32, 0.34, 0.02
-    k1, k2, k3 = 7.0, 2.0, 2.0
+    k1, k2, k3 = 3.72, 0.527, 0.53
 
     k_e, k_i = jax.random.split(key)
     noise_e = jax.random.normal(k_e, (total_steps, n_roi), dtype=jnp.float32)
